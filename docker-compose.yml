@@ -1,0 +1,102 @@
+version: '3.8'
+
+services:
+  # ── Databases ──────────────────────────────────────────
+  portail-db:
+    image: postgres:15-alpine
+    container_name: portail-db
+    environment:
+      POSTGRES_DB: portail_db
+      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME}
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  vente-db:
+    image: postgres:15-alpine
+    container_name: vente-db
+    environment:
+      POSTGRES_DB: vente_db
+      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME}
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  produit-db:
+    image: postgres:15-alpine
+    container_name: produit-db
+    environment:
+      POSTGRES_DB: produit_db
+      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME}
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Services ───────────────────────────────────────────
+  portail-service:
+    build:
+      context: ./portail-service
+      dockerfile: Dockerfile
+    container_name: portail-service
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://portail-db:5432/portail_db
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION}
+    depends_on:
+      portail-db:
+        condition: service_healthy
+
+  vente-service:
+    build:
+      context: ./vente-service
+      dockerfile: Dockerfile
+    container_name: vente-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://vente-db:5432/vente_db
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      PORTAIL_BASE_URL: http://portail-service:8080
+    depends_on:
+      vente-db:
+        condition: service_healthy
+      portail-service:
+        condition: service_started
+
+  produit-service:
+    build:
+      context: ./produit-service
+      dockerfile: Dockerfile
+    container_name: produit-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://produit-db:5432/produit_db
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      PORTAIL_BASE_URL: http://portail-service:8080
+    depends_on:
+      produit-db:
+        condition: service_healthy
+      portail-service:
+        condition: service_started

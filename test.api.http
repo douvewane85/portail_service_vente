@@ -1,0 +1,123 @@
+### VARIABLES DE BASE
+@portail = http://localhost:8080
+@vente = http://localhost:8081
+@produit = http://localhost:8082
+
+# ──────────────────────────────────────────────────────────
+# SCÉNARIO 1 : AUTHENTIFICATION ADMIN
+# ──────────────────────────────────────────────────────────
+
+# @name adminLogin
+POST {{portail}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin_final",
+  "password": "admin123"
+}
+
+### Extraction du Token Admin
+@adminToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbl9maW5hbCIsInVzZXJJZCI6NiwiaWF0IjoxNzc4MzE1Njk3LCJleHAiOjE3Nzg0MDIwOTd9.puis7duP_2q9cL60byOXa9kmf-Fr4Q_LQf2EhGCmxtQ
+
+
+# ──────────────────────────────────────────────────────────
+# SCÉNARIO 2 : CATALOGUE PRODUIT (RÔLE ADMIN)
+# ──────────────────────────────────────────────────────────
+
+### 2.1 Créer une catégorie "Informatique"
+# @name createCategory
+POST {{produit}}/api/categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nom": "Informatique1"
+}
+
+### 2.2 Créer un produit "Ordinateur" dans la catégorie 1
+# @name createProduct
+POST {{produit}}/api/produits
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nom": "MacBook Air M2",
+  "description": "8GB RAM, 256GB SSD",
+  "prix": 1200.00,
+  "devise": "EUR",
+  "stock": 50,
+  "categorieId": 1
+}
+
+### 2.3 Vérifier que le produit est bien listé
+GET {{produit}}/api/produits
+Authorization: Bearer {{adminToken}}
+
+
+# ──────────────────────────────────────────────────────────
+# SCÉNARIO 3 : TEST DES PERMISSIONS (RÔLE USER)
+# ──────────────────────────────────────────────────────────
+
+### 3.1 Créer un nouvel utilisateur "client_test"
+POST {{portail}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "client_test",
+  "email": "client@test.com",
+  "password": "Password123!",
+  "roles": ["ROLE_USER"]
+}
+
+### 3.2 Login du client
+# @name userLogin
+POST {{portail}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "client_test",
+  "password": "Password123!"
+}
+
+@userToken = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJjbGllbnRfdGVzdCIsInVzZXJJZCI6NywiaWF0IjoxNzc4MzE1ODU4LCJleHAiOjE3Nzg0MDIyNTh9.0PiZgD6lPSa3Kryy8sgpw_qJDdSYrdkBw5GOfUnlFH8
+
+### 3.3 TENTATIVE INTERDITE : Créer une catégorie avec ROLE_USER
+# Doit retourner une erreur 403 Forbidden
+POST {{produit}}/api/categories
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "nom": "Tentative Fraude"
+}
+
+
+# ──────────────────────────────────────────────────────────
+# SCÉNARIO 4 : CYCLE DE VENTE COMPLET (USER)
+# ──────────────────────────────────────────────────────────
+
+### 4.1 Créer une vente pour le produit 1
+# @name createVente
+POST {{vente}}/api/ventes
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "clientNom": "Jean Dupont",
+  "lignes": [
+    {
+      "produitId": 1,
+      "quantite": 2,
+      "prixUnitaire": 1200.00,
+      "devise": "EUR"
+    }
+  ]
+}
+
+### 4.2 Confirmer la vente (Transition BROUILLON -> CONFIRMEE)
+PUT {{vente}}/api/ventes/1/confirmer
+Authorization: Bearer {{userToken}}
+
+### 4.3 Consulter l'historique des ventes
+GET {{vente}}/api/ventes
+Authorization: Bearer {{adminToken}}
